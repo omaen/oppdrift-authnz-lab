@@ -14,7 +14,8 @@ config = {
 }
 
 app = Flask(__name__)
-app.secret_key = config["SESSION_SECRET"]
+# This a dummy app, in production use a secure random key
+app.secret_key = config["CLIENT_SECRET"]
 
 
 # ---- helpers ----
@@ -36,7 +37,10 @@ def get_jwks():
 def index():
     user = session.get("user")
     if not user:
-        return '<a href="/login">Login</a>'
+        return render_template_string("""
+        <h2>Welcome Guest</h2>
+        <pre>Please <a href="/login">login</a> to see your profile information.</pre>
+        """)
     return render_template_string("""
         <h2>Welcome {{ user["email"] }}</h2>
         <pre>{{ user | tojson(2) }}</pre>
@@ -46,10 +50,8 @@ def index():
 @app.route("/login")
 def login():
     verifier, challenge = generate_pkce()
-    # state = generate_state()
 
     session["pkce_verifier"] = verifier
-    # session["oauth_state"] = state
 
     return redirect(
         f"{config["AUTH_URL"]}"
@@ -57,7 +59,6 @@ def login():
         f"&client_id={config["CLIENT_ID"]}"
         f"&redirect_uri={config["REDIRECT_URI"]}"
         f"&scope=openid email profile"
-        # f"&state={state}"
         f"&code_challenge={challenge}"
         f"&code_challenge_method=S256"
     )
@@ -81,7 +82,6 @@ def callback():
     ).json()
 
     id_token = token_res["id_token"]
-    # access_token = token_res["access_token"]
 
     claims = jwt.decode(
         id_token,
@@ -89,7 +89,6 @@ def callback():
         audience=config["CLIENT_ID"],
         issuer=config["ORY_ISSUER"],
         algorithms=["RS256"],
-        # access_token=access_token,
     )
 
     session["user"] = claims
